@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Am Tender Watch</title>
+<meta name="description" content="See which Ethiopian tenders fit your business, what each one demands, and how many days are left.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Ethiopic:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #1E6B4F;outline-offset:2px}</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <p class="dateline" id="dateline"></p>
+      <h1>Signal Am Tender Watch</h1>
+      <p class="standfirst" id="standfirst"></p>
+    </div>
+    <div class="masthead-side">
+      <p class="demo-label">Demo notices, modelled on e-GP format. Check the source notice before bidding.</p>
+      <div class="lang-toggle" role="group" aria-label="Summary language">
+        <button id="lang-en" class="toggle is-on" aria-pressed="true">English</button>
+        <button id="lang-am" class="toggle" aria-pressed="false" lang="am">አማርኛ</button>
+      </div>
+      <p class="draft-note" id="draft-note" hidden>Amharic draft, awaiting fluent review.</p>
+    </div>
+  </div>
+  <section class="profile-strip" aria-label="Your SME profile">
+    <span class="profile-label">Your business</span>
+    <span id="profile-summary"></span>
+    <button id="profile-edit" class="text-button">Edit profile</button>
+    <form id="profile-form" hidden>
+      <label>Trade categories
+        <span class="checks" id="profile-cats"></span>
+      </label>
+      <label>Region
+        <select id="profile-region"></select>
+      </label>
+      <label>Bid security ceiling (ETB)
+        <input id="profile-ceiling" type="number" min="0" step="5000">
+      </label>
+      <button type="submit" class="primary">Save and re-rank</button>
+      <button type="button" id="profile-cancel" class="text-button">Cancel</button>
+    </form>
+  </section>
+</header>
+
+<main>
+  <section aria-label="Deadline board">
+    <div class="board-head">
+      <h2>Deadline board</h2>
+      <div class="filters" role="group" aria-label="Filters">
+        <button class="toggle filter" data-filter="fits" aria-pressed="false">Fits my business</button>
+        <button class="toggle filter" data-filter="week" aria-pressed="false">Closing this week</button>
+        <select id="filter-category" aria-label="Category filter">
+          <option value="">All categories</option>
+        </select>
+      </div>
+    </div>
+    <article id="lead" class="lead"></article>
+    <ol id="board" class="board"></ol>
+    <div id="board-empty" class="empty" hidden>
+      <p id="board-empty-text">No tenders match yet. Add a category or paste a notice.</p>
+      <button id="clear-filters" class="primary">Clear filters</button>
+    </div>
+  </section>
+
+  <section class="paste" aria-label="Paste a notice">
+    <h2>Paste a notice, read it in seconds</h2>
+    <p>Paste the full text of a tender notice. Signal Am reads the buyer, deadline, bid security and requirements, then ranks it against your business.</p>
+    <label class="sr-only" for="paste-text">Tender notice text</label>
+    <textarea id="paste-text" rows="7" placeholder="Paste the notice text here. Include the reference number, closing date and bid security if the notice states them."></textarea>
+    <div class="paste-actions">
+      <button id="paste-extract" class="primary" disabled>Read this notice</button>
+      <span id="paste-hint" class="hint">Paste a notice first. The button wakes when there is text to read.</span>
+      <button id="paste-sample" class="text-button">Use a sample notice</button>
+    </div>
+    <div id="paste-result" aria-live="polite"></div>
+  </section>
+
+  <section id="reader" class="reader" aria-label="Notice reader" hidden>
+    <div class="reader-head">
+      <h2 id="reader-title"></h2>
+      <button id="reader-close" class="text-button">Back to the board</button>
+    </div>
+    <div class="reader-grid">
+      <div>
+        <h3>Source notice</h3>
+        <pre id="reader-source" class="source"></pre>
+      </div>
+      <div>
+        <h3>What it demands</h3>
+        <dl id="reader-fields" class="fields"></dl>
+        <h3>Summary</h3>
+        <p id="reader-summary"></p>
+        <h3>Documents checklist</h3>
+        <ul id="reader-docs" class="docs"></ul>
+        <button id="reader-remove" class="danger">Remove this tender</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Signal Am Tender Watch. Built for Ethiopian SMEs during the Fireworks Ultra-fast Buildathon, 14 to 20 December 2026. Demo data only in this build.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
