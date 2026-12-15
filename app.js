@@ -58,7 +58,10 @@ function makeNotices(){
 let tenders = makeNotices();
 let profile = {cats:["Office supplies","IT equipment"],region:"Addis Ababa",ceiling:100000};
 let lang = "en";
-const filters = {fits:false,week:false,category:""};
+const filters = {fits:false,week:false,watch:false,category:""};
+const WATCH_KEY="signal-am-watchlist-v1";
+let watchlist=loadWatch();
+let watchPersisted=true;
 
 function fitScore(t){
   let s=0;const reasons=[];
@@ -83,6 +86,7 @@ function summary(t){
   return `${t.buyer} wants: ${t.title.toLowerCase()}. Bids close ${fmtDate(t.deadline)}. Bid security ${fmtETB(t.security)}, CPO or bank guarantee. Fit for your business: ${f.score} of 100 (${f.reasons.join(", ")}).`;
 }
 const $=id=>document.getElementById(id);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function render(){
   $("dateline").textContent = today.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" · Addis Ababa";
   const week=tenders.filter(t=>daysLeft(t)<=7);
@@ -93,27 +97,46 @@ function render(){
   if(filters.fits)list=list.filter(t=>fitScore(t).score>=75);
   if(filters.week)list=list.filter(t=>daysLeft(t)<=7);
   if(filters.category)list=list.filter(t=>t.category===filters.category);
+  if(filters.watch)list=list.filter(t=>isWatched(t.id));
   const lead=list[0];
   $("lead").innerHTML=lead?`
     <div><p class="meta">Closest strong fit · ${lead.ref}</p>
     <h3>${lead.title}</h3>
     <p>${lead.buyer}, ${lead.region}. ${lead.category}. Bid security <span class="meta">${fmtETB(lead.security)}</span>.</p>
     <p class="${fitScore(lead).score>=75?"fit":"fit-no"}">Fit ${fitScore(lead).score} of 100: ${fitScore(lead).reasons.join(", ")}.</p>
-    <button class="text-button" data-open="${lead.id}">Read the notice</button></div>
+    <button class="text-button" data-open="${lead.id}">Read the notice</button> ${watchBtn(lead)}</div>
     <div><p class="days">${daysLeft(lead)}<small>${daysLeft(lead)===1?"day left":"days left"}</small></p>${stamp(lead)}</div>`:"";
   $("board").innerHTML=list.slice(1).map(t=>`<li>
     <div><button class="title" data-open="${t.id}">${t.title}</button>
     <p class="meta">${t.buyer} · ${t.ref} · ${t.region}</p>
     <p>${t.category}. Bid security <span class="meta">${fmtETB(t.security)}</span>.
-    <span class="${fitScore(t).score>=75?"fit":"fit-no"}">Fit ${fitScore(t).score} of 100</span></p></div>
+    <span class="${fitScore(t).score>=75?"fit":"fit-no"}">Fit ${fitScore(t).score} of 100</span> ${watchBtn(t)}</p></div>
     ${stamp(t)}</li>`).join("");
   const empty=list.length===0;
   $("board-empty").hidden=!empty;
   if(empty){
-    const which=filters.category?`the ${filters.category} filter`:filters.fits?"the fits-my-business filter":"the closing-this-week filter";
+    const which=filters.watch?"the watchlist filter. Watch a tender first, then it stays here after a reload":filters.category?`the ${filters.category} filter`:filters.fits?"the fits-my-business filter":"the closing-this-week filter";
     $("board-empty-text").textContent=`No tenders match. ${which[0].toUpperCase()+which.slice(1)} emptied the board. Clear it, or paste a notice below.`;
   }
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openReader(b.dataset.open)));
+  document.querySelectorAll("[data-watch]").forEach(b=>b.addEventListener("click",()=>{
+    const t=tenders.find(x=>x.id===b.dataset.watch);if(!t)return;
+    watchlist=toggleWatchEntry(watchlist,watchEntryOf(t));saveWatch();render();
+  }));
+  renderWatchBar();
+}
+function renderWatchBar(){
+  const n=watchlist.length;
+  const next=[...watchlist].sort((a,b)=>new Date(a.deadlineISO)-new Date(b.deadlineISO))[0];
+  $("watch-summary").textContent=n===0
+    ?"Watchlist is empty. Tap Watch on a tender and it stays saved on this device after a reload."
+    :n+(n===1?" tender":" tenders")+" saved on this device. Next closing: "+next.title+", "+fmtDate(new Date(next.deadlineISO))+"."
+      +(watchPersisted?"":" Saving failed in this browser, so the list lasts for this visit only.");
+  $("watch-ics").disabled=n===0;
+  $("watch-clear").disabled=n===0;
+  $("watch-hint").textContent=n===0
+    ?"Calendar export wakes when the watchlist has a tender."
+    :"The .ics file carries each closing at 2:00 PM Addis Ababa time, each clarification deadline, and reminders two days and four hours before closing.";
 }
 function openReader(id){
   const t=tenders.find(x=>x.id===id);if(!t)return;
@@ -129,10 +152,21 @@ function openReader(id){
   $("reader-fields").innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("");
   $("reader-summary").textContent=summary(t);
   $("reader-summary").lang=lang==="am"?"am":"en";
-  $("reader-docs").innerHTML=t.docs.map((d,i)=>`<li><span class="${t.ready[i]?"tick":"gap"}">${t.ready[i]?"Ready":"Missing"}</span><span>${d}</span></li>`).join("");
+  $("reader-docs").innerHTML=t.docs.map((d,i)=>`<li><span class="${t.ready[i]?"tick":"gap"}">${t.ready[i]?"Ready":"Missing"}</span><span>${esc(d)}</span></li>`).join("");
+  const checks=fitChecklist(t,profile,today);
+  const gaps=checks.filter(c=>c.state==="gap").length;
+  $("reader-fit-note").textContent=gaps===0
+    ?"No blocking gap against your profile. Check the watch items, then bid."
+    :gaps+(gaps===1?" blocking gap":" blocking gaps")+" against your profile. Clear those before you spend on the bid.";
+  $("reader-fit").innerHTML=checks.map(c=>`<li><span class="${c.state==="ready"?"tick":c.state==="gap"?"gap":"watch-tag"}">${c.state==="ready"?"Ready":c.state==="gap"?"Gap":"Watch"}</span><span><strong>${esc(c.label)}.</strong> ${esc(c.detail)}</span></li>`).join("");
+  const rw=$("reader-watch");
+  rw.textContent=isWatched(t.id)?"Watching this tender":"Watch this tender";
+  rw.setAttribute("aria-pressed",String(isWatched(t.id)));
+  rw.onclick=()=>{watchlist=toggleWatchEntry(watchlist,watchEntryOf(t));saveWatch();render();openReader(t.id);};
+  $("reader-ics").onclick=()=>downloadICS([watchEntryOf(t)],(t.ref||"tender").replace(/[^A-Za-z0-9-]+/g,"-")+".ics");
   $("reader-remove").onclick=()=>{
     if(confirm("Remove this tender from your board?")){
-      tenders=tenders.filter(x=>x.id!==id);$("reader").hidden=true;render();
+      tenders=tenders.filter(x=>x.id!==id);watchlist=watchlist.filter(e=>e.id!==id);saveWatch();$("reader").hidden=true;render();
     }
   };
   $("reader").scrollIntoView({behavior:"smooth"});
@@ -189,6 +223,113 @@ function extract(text){
     docs};
 }
 
+/* Watchlist, calendar export, fit checklist: pure helpers, unit tested. */
+function watchEntryOf(t){
+  return {id:t.id,ref:t.ref,title:t.title,buyer:t.buyer,category:t.category,region:t.region,
+    security:t.security,fee:t.fee||0,
+    deadlineISO:new Date(t.deadline).toISOString(),
+    clarifyISO:t.clarify?new Date(t.clarify).toISOString():null};
+}
+function toggleWatchEntry(entries,entry){
+  return entries.some(e=>e.id===entry.id)?entries.filter(e=>e.id!==entry.id):[...entries,entry];
+}
+function loadWatch(){
+  try{
+    const raw=localStorage.getItem(WATCH_KEY);
+    const list=raw?JSON.parse(raw):[];
+    return Array.isArray(list)?list.filter(e=>e&&e.id&&e.deadlineISO):[];
+  }catch(e){return [];}
+}
+function saveWatch(){
+  try{localStorage.setItem(WATCH_KEY,JSON.stringify(watchlist));watchPersisted=true;}
+  catch(e){watchPersisted=false;}
+}
+function isWatched(id){return watchlist.some(e=>e.id===id);}
+function icsEscape(v){
+  return String(v??"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+}
+function icsStamp(d){
+  const p=n=>String(n).padStart(2,"0");
+  return d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"T"+p(d.getUTCHours())+p(d.getUTCMinutes())+p(d.getUTCSeconds())+"Z";
+}
+/* Tender times are Addis Ababa time (UTC+3, no daylight saving).
+   Closing is 2:00 PM EAT, clarification 5:00 PM EAT, unless a Date
+   already carries the day only, which is how this app stores them. */
+function eatToUTC(day,hourEAT){
+  const d=new Date(day);
+  return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),hourEAT-3,0,0));
+}
+function buildICS(entries,now){
+  const stamp=icsStamp(now||new Date());
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Signal Am//Tender Watch//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  for(const e of entries){
+    const deadline=new Date(e.deadlineISO||e.deadline);
+    if(isNaN(deadline))continue;
+    const uid=icsEscape((e.ref||e.id||"tender").replace(/\s+/g,"-"))+"@signal-am-tender-watch";
+    lines.push("BEGIN:VEVENT","UID:"+uid,"DTSTAMP:"+stamp,
+      "DTSTART:"+icsStamp(eatToUTC(deadline,14)),
+      "DTEND:"+icsStamp(eatToUTC(deadline,15)),
+      "SUMMARY:"+icsEscape("Bid closes: "+e.title+" ("+(e.ref||"no reference")+")"),
+      "DESCRIPTION:"+icsEscape(e.buyer+", "+e.region+". "+e.category+". Bid security "+fmtETB(e.security||0)+", CPO or bank guarantee. Participation fee "+fmtETB(e.fee||0)+". Check the source notice before bidding."),
+      "BEGIN:VALARM","TRIGGER:-P2D","ACTION:DISPLAY","DESCRIPTION:"+icsEscape("Two days left: "+e.title),"END:VALARM",
+      "BEGIN:VALARM","TRIGGER:-PT4H","ACTION:DISPLAY","DESCRIPTION:"+icsEscape("Bid closes today at 2:00 PM: "+e.title),"END:VALARM",
+      "END:VEVENT");
+    if(e.clarifyISO||e.clarify){
+      const clarify=new Date(e.clarifyISO||e.clarify);
+      if(!isNaN(clarify)){
+        lines.push("BEGIN:VEVENT","UID:clarify-"+uid,"DTSTAMP:"+stamp,
+          "DTSTART:"+icsStamp(eatToUTC(clarify,17)),
+          "DTEND:"+icsStamp(eatToUTC(clarify,18)),
+          "SUMMARY:"+icsEscape("Clarification questions close: "+e.title+" ("+(e.ref||"no reference")+")"),
+          "DESCRIPTION:"+icsEscape("Last chance to ask "+e.buyer+" about this tender. Check the source notice."),
+          "END:VEVENT");
+      }
+    }
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n")+"\r\n";
+}
+function fitChecklist(t,prof,nowDay){
+  const out=[];
+  const days=Math.max(0,Math.round((new Date(t.deadline)-nowDay)/dayMs));
+  const missing=(t.docs||[]).filter((d,i)=>!(t.ready||[])[i]);
+  out.push(prof.cats.includes(t.category)
+    ?{state:"ready",label:"Trade category",detail:t.category+" is on your licence profile."}
+    :{state:"gap",label:"Trade category",detail:t.category+" is not in your profile ("+(prof.cats.join(", ")||"none chosen")+"). Check your licence covers it."});
+  out.push(t.region===prof.region
+    ?{state:"ready",label:"Region",detail:t.region+" is your home region."}
+    :{state:"watch",label:"Region",detail:t.region+", not "+prof.region+". Price delivery and travel before you bid."});
+  out.push(t.security<=prof.ceiling
+    ?{state:"ready",label:"Bid security",detail:fmtETB(t.security)+" is within your "+fmtETB(prof.ceiling)+" ceiling."}
+    :{state:"gap",label:"Bid security",detail:fmtETB(t.security)+" is "+fmtETB(t.security-prof.ceiling)+" above your "+fmtETB(prof.ceiling)+" ceiling. Arrange the CPO or guarantee first."});
+  out.push(missing.length===0
+    ?{state:"ready",label:"Documents",detail:"All "+(t.docs||[]).length+" listed documents marked ready."}
+    :{state:days<=3?"gap":"watch",label:"Documents",detail:missing.length+" still missing: "+missing.join("; ")+"."});
+  out.push(days===0
+    ?{state:"gap",label:"Time left",detail:"Closes today at 2:00 PM."}
+    :days<=3
+    ?{state:"watch",label:"Time left",detail:days+(days===1?" day":" days")+" left. Sealed financial proposal and CPO come first."}
+    :{state:"ready",label:"Time left",detail:days+" days left, closing "+fmtDate(new Date(t.deadline))+" at 2:00 PM."});
+  if(t.clarify){
+    const cDays=Math.round((new Date(t.clarify)-nowDay)/dayMs);
+    out.push(cDays<0
+      ?{state:"watch",label:"Clarification window",detail:"Closed "+fmtDate(new Date(t.clarify))+". Bid on the notice as written."}
+      :{state:"ready",label:"Clarification window",detail:"Questions close "+fmtDate(new Date(t.clarify))+", 5:00 PM."});
+  }
+  return out;
+}
+function downloadICS(entries,filename){
+  const blob=new Blob([buildICS(entries,new Date())],{type:"text/calendar;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function watchBtn(t){
+  const on=isWatched(t.id);
+  return `<button class="watch-btn${on?" is-on":""}" data-watch="${esc(t.id)}" aria-pressed="${on}">${on?"Watching":"Watch"}</button>`;
+}
+
 const SAMPLE=["Addis Ababa University","Invitation to Bid: Supply of desktop computers and printers for registrar offices",
  "Reference: AAU-NCB-G-441-2026-BID-Open","Region: Addis Ababa. Category: IT equipment.",
  "Bid security: 50,000 ETB, CPO or bank guarantee. Participation fee: 500 ETB.",
@@ -203,7 +344,7 @@ function wire(){
     b.setAttribute("aria-pressed",String(filters[k]));render();
   }));
   $("clear-filters").addEventListener("click",()=>{
-    filters.fits=filters.week=false;filters.category="";catSel.value="";
+    filters.fits=filters.week=filters.watch=false;filters.category="";catSel.value="";
     document.querySelectorAll(".filter").forEach(b=>b.setAttribute("aria-pressed","false"));render();
   });
   for(const [id,code] of [["lang-en","en"],["lang-am","am"]]){
@@ -269,6 +410,10 @@ function wire(){
        ${cell("Documents",x.docs.length?x.docs.join("; "):null)}</table>`
       +(missing.length?`<p class="not-stated">Could not read: ${missing.join(", ")}. Your pasted text is kept above. Check the source notice for these fields.</p>`:"")
       +landed;
+  });
+  $("watch-ics").addEventListener("click",()=>downloadICS(watchlist,"signal-am-deadlines.ics"));
+  $("watch-clear").addEventListener("click",()=>{
+    if(confirm("Clear the whole watchlist?")){watchlist=[];saveWatch();render();}
   });
   $("reader-close").addEventListener("click",()=>{$("reader").hidden=true;window.scrollTo({top:0,behavior:"smooth"});});
 }

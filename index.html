@@ -55,9 +55,18 @@
       <div class="filters" role="group" aria-label="Filters">
         <button class="toggle filter" data-filter="fits" aria-pressed="false">Fits my business</button>
         <button class="toggle filter" data-filter="week" aria-pressed="false">Closing this week</button>
+        <button class="toggle filter" data-filter="watch" aria-pressed="false">My watchlist</button>
         <select id="filter-category" aria-label="Category filter">
           <option value="">All categories</option>
         </select>
+      </div>
+    </div>
+    <div class="watch-bar" aria-label="Your watchlist">
+      <p id="watch-summary"></p>
+      <div class="watch-actions">
+        <button id="watch-ics" class="primary" disabled>Download deadlines (.ics)</button>
+        <button id="watch-clear" class="text-button" disabled>Clear watchlist</button>
+        <span id="watch-hint" class="hint"></span>
       </div>
     </div>
     <article id="lead" class="lead"></article>
@@ -96,8 +105,15 @@
         <dl id="reader-fields" class="fields"></dl>
         <h3>Summary</h3>
         <p id="reader-summary"></p>
+        <h3>Fit checklist, against your profile</h3>
+        <p id="reader-fit-note"></p>
+        <ul id="reader-fit" class="docs"></ul>
         <h3>Documents checklist</h3>
         <ul id="reader-docs" class="docs"></ul>
+        <div class="reader-actions">
+          <button id="reader-watch" class="toggle" aria-pressed="false">Watch this tender</button>
+          <button id="reader-ics" class="primary">Add to calendar (.ics)</button>
+        </div>
         <button id="reader-remove" class="danger">Remove this tender</button>
       </div>
     </div>

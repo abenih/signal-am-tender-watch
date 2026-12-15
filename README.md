@@ -8,16 +8,29 @@ Core flow: paste or pick a notice, watch it extract into buyer, deadline,
 category, bid security and requirements, see it ranked against the SME
 profile, land it on the deadline board.
 
+Then act on it: tap Watch and the tender stays saved on the device after
+a reload. The watchlist exports as a calendar file (.ics) with each
+closing at 2:00 PM Addis Ababa time, each clarification deadline, and
+reminders two days and four hours before closing. The notice reader
+carries a fit checklist against your profile: trade category, region,
+bid security against your ceiling with the shortfall in ETB, missing
+documents, time left, and whether the clarification window is still
+open. Blocking gaps are named before you spend on the bid.
+
 ## Run
 
 Open `index.html`, or serve the folder: `python3 -m http.server 8414`.
-Parser tests: `node --test tests/parser.test.js` (9 tests, no dependencies).
+Tests: `node --test tests/parser.test.js tests/watchlist.test.js`
+(17 tests, no dependencies: 9 parser, 8 watchlist, calendar export
+and fit checklist).
 
 ![Deadline board](shots/fireworks-desktop.png)
 
 ![Deadline board on a phone](shots/fireworks-mobile.png)
 
-## Honest state, 14 December 2026
+![Notice reader with fit checklist](shots/fireworks-reader.png)
+
+## Honest state, 15 December 2026
 
 - Started during the Fireworks Ultra-fast Buildathon build week
   (14 to 20 December 2026), Startup track, solo builder Abenezer Habtamu.
@@ -35,6 +48,9 @@ Parser tests: `node --test tests/parser.test.js` (9 tests, no dependencies).
   wrote the 9-case parser test suite in `tests/parser.test.js`; all 9
   pass against the real `app.js` on satira-twin. Code written
   before Nexus activation is disclosed as AI-assisted per the rules.
+- Watchlist, calendar export and fit checklist added 15 December,
+  with tests. The watchlist is local to the browser (localStorage);
+  there is no account sync in this build.
 - Design: Gazette Desk, see DESIGN.md, written 14 December before the
   app code. This public repo was assembled 15 December from the build
   folder; the work itself started 14 December in build week.
@@ -43,7 +59,7 @@ Parser tests: `node --test tests/parser.test.js` (9 tests, no dependencies).
 
 - [x] Nexus coupon redeemed, Pro active, coding agent connected
 - [x] Meaningful Nexus work done and noted for the dashboard proof (retake dashboard screenshot once Analytics aggregates)
-- [ ] Public GitHub repo (flagged commitment, prepared not published)
+- [x] Public GitHub repo: https://github.com/abenih/signal-am-tender-watch
 - [x] Demo video: 56 seconds, board, paste, extract, ranked landing,
   reader, Amharic draft label, Nexus test beat, fits filter.
   Frame-checked; the mp4 is delivered with the submission, not in
